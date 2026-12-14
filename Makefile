@@ -1,6 +1,7 @@
 APP = build/Cat Lock.app
 SWIFTC = xcrun swiftc -target $(shell uname -m)-apple-macos13.0
-SIGN_IDENTITY ?= -
+# Keep the app identity stable across local updates when a certificate is available.
+SIGN_IDENTITY ?= $(shell security find-identity -v -p codesigning | awk '/"Apple Development:/ {print $$2; found=1; exit} END {if (!found) print "-"}')
 
 .PHONY: build run test
 build:

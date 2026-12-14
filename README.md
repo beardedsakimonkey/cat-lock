@@ -2,22 +2,26 @@
 
 A menu bar app for macOS 13 or later. It starts unlocked and has no Dock icon.
 
-- Click the open lock to block keyboard input.
-- Click the filled, closed lock to restore input.
+- Click the cat keyboard icon to block keyboard input.
+- Click the orange cat with a padlock to restore input.
 - Right-click the icon to toggle the lock or quit. Quitting releases the keyboard.
 
+Typing while locked shows a “Keyboard locked” message near the bottom of
+the screen. It clears 1.2 seconds after the last key press or when you unlock.
+
 On the first lock attempt, macOS asks for Accessibility access. Enable Cat Lock in
-System Settings → Privacy & Security → Accessibility. Click the open lock again.
+System Settings → Privacy & Security → Device Control and Data Access (Accessibility on older versions). Click the cat keyboard icon again.
 If needed, quit and reopen Cat Lock. Keep the app in the same location after approval.
 
 ## Build
 
 Run `make run` with Xcode or the Command Line Tools installed. The app is built
 in `build/Cat Lock.app` for the current Mac architecture. To install, quit any
-running copy and move the bundle to ~/Applications before first use. Local builds
-use ad hoc signing, so macOS may require fresh approval after a rebuild.
-Use `make build SIGN_IDENTITY="Apple Development"` to sign with an installed
-development identity instead.
+running copy and move the bundle to ~/Applications before first use. The build uses the first valid Apple Development identity by default.
+Set SIGN_IDENTITY to select another certificate. Without a certificate the build
+uses ad hoc signing, which can invalidate approval after a rebuild.
+If the switch is on but access fails, remove Cat Lock from the list and add
+the installed copy again.
 
 ## Verify
 

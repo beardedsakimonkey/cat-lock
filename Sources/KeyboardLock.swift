@@ -2,6 +2,7 @@ import ApplicationServices
 
 final class KeyboardLock {
     private var tap: CFMachPort?
+    var onBlockedPress: (() -> Void)?
     var onInterruption: (() -> Void)?
 
     var isLocked: Bool {
@@ -16,7 +17,13 @@ final class KeyboardLock {
     // The main run loop owns all tap operations. Never inspect or store key values.
     static let filter: CGEventTapCallBack = { _, type, event, context in
         switch type {
-        case .keyDown, .keyUp, .flagsChanged:
+        case .keyDown:
+            if let context {
+                let lock = Unmanaged<KeyboardLock>.fromOpaque(context).takeUnretainedValue()
+                lock.onBlockedPress?()
+            }
+            return nil
+        case .keyUp, .flagsChanged:
             return nil
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             if let context {

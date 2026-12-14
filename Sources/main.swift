@@ -3,6 +3,7 @@ import ApplicationServices
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let keyboard = KeyboardLock()
+    private lazy var feedback = LockFeedback()
     private let item = NSStatusBar.system.statusItem(withLength: 32)
     private var monitor: Timer?
     private var requestedAccess = false
@@ -15,19 +16,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         button.target = self
         button.action = #selector(click)
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        keyboard.onBlockedPress = { [weak self] in
+            // Keep window work outside the event tap callback.
+            DispatchQueue.main.async {
+                guard let self, self.keyboard.isLocked else { return }
+                self.feedback.show()
+            }
+        }
         keyboard.onInterruption = { [weak self] in self?.refresh() }
         refresh()
+        if CommandLine.arguments.contains("--request-access") && !AXIsProcessTrusted() {
+            requestAccess()
+        }
+    }
+
+    private func requestAccess() {
+        requestedAccess = true
+        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
+        _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
     }
 
     private func refresh() {
         let locked = keyboard.isLocked
         let label = locked ? "Keyboard locked. Click to unlock." : "Keyboard unlocked. Click to lock."
-        let symbol = locked ? "lock.fill" : "lock.open"
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
-        image?.isTemplate = true
-        item.button?.image = image
-        item.length = image == nil ? NSStatusItem.variableLength : 32
-        item.button?.title = image == nil ? (locked ? "Locked" : "Unlocked") : ""
+        if !locked { feedback.hide() }
+        item.button?.image = LockIcon.image(locked: locked, label: label)
         item.button?.toolTip = "Cat Lock — " + label + " Right-click for options."
         item.button?.setAccessibilityLabel("Cat Lock. " + label)
         monitor?.invalidate()
@@ -63,6 +76,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         refresh()
     }
 
+    private var permissionPane: String {
+        if #available(macOS 27, *) { return "Device Control and Data Access" }
+        return "Accessibility"
+    }
+
     @objc private func toggle() {
         if keyboard.isLocked {
             unlock()
@@ -74,16 +92,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         NSApp.activate(ignoringOtherApps: true)
         if !AXIsProcessTrusted() && !requestedAccess {
-            requestedAccess = true
-            let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
-            _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
+            requestAccess()
             return
         }
 
         let alert = NSAlert()
         alert.messageText = "Keyboard is still unlocked"
         if !AXIsProcessTrusted() {
-            alert.informativeText = "Turn on Cat Lock in Privacy & Security → Accessibility. Then click the open lock again."
+            alert.informativeText = "Turn on Cat Lock in Privacy & Security → \(permissionPane). If it already appears enabled, remove Cat Lock from the list and add it again. Then click the keyboard icon."
             alert.addButton(withTitle: "Open System Settings")
             alert.addButton(withTitle: "Cancel")
             if alert.runModal() == .alertFirstButtonReturn,
@@ -92,7 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return
         }
-        alert.informativeText = "Cat Lock could not filter keyboard input. Check Accessibility access in System Settings, then quit and reopen Cat Lock."
+        alert.informativeText = "Cat Lock could not filter keyboard input. Check \(permissionPane) in System Settings, then quit and reopen Cat Lock."
         alert.runModal()
     }
 
