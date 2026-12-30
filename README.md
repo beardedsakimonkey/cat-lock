@@ -27,14 +27,15 @@ the installed copy again.
 
 Run `make test` to check the event filter without blocking real input.
 For a live check, open a blank TextEdit document, lock, type a few letters,
-then unlock with the pointer. Only letters typed after unlocking should appear.
+and press a volume key. The volume should stay the same. Unlock with the pointer. Only letters typed after unlocking should appear.
 
 ## Scope and recovery
 
-Cat Lock drops key-down, key-up, and modifier change events in the current
-login session. It does not read key values or save keystrokes. The mouse
-and trackpad stay active. Special hardware controls, media keys, and secure
-input may bypass the filter. This app is for accidental typing, not security.
+Cat Lock blocks typing, modifier changes, and media keys such as volume and
+play/pause when macOS sends them as auxiliary control events in the current
+login session. It does not identify keys or save keystrokes. The mouse and
+trackpad stay active. Hardware controls handled outside the session and
+secure input may bypass the filter. This app is for accidental typing, not security.
 
 If macOS disables the filter, Cat Lock returns to the unlocked state.
 If the icon becomes inaccessible, use the pointer to open Activity Monitor

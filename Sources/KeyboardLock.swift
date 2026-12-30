@@ -1,4 +1,6 @@
+import AppKit
 import ApplicationServices
+import IOKit.hidsystem
 
 final class KeyboardLock {
     private var tap: CFMachPort?
@@ -10,19 +12,23 @@ final class KeyboardLock {
         return CFMachPortIsValid(tap) && CGEvent.tapIsEnabled(tap: tap)
     }
 
-    static let mask = [CGEventType.keyDown, .keyUp, .flagsChanged].reduce(CGEventMask(0)) {
-        $0 | (1 << $1.rawValue)
-    }
+    static let mask = CGEventMask(NSEvent.EventTypeMask([
+        .keyDown, .keyUp, .flagsChanged, .systemDefined
+    ]).rawValue)
 
     // The main run loop owns all tap operations. Never inspect or store key values.
     static let filter: CGEventTapCallBack = { _, type, event, context in
         switch type {
         case .keyDown:
-            if let context {
-                let lock = Unmanaged<KeyboardLock>.fromOpaque(context).takeUnretainedValue()
-                lock.onBlockedPress?()
+            break
+        // System events also include mouse buttons and power controls.
+        case _ where type.rawValue == NSEvent.EventType.systemDefined.rawValue:
+            guard let system = NSEvent(cgEvent: event),
+                  system.subtype.rawValue == NX_SUBTYPE_AUX_CONTROL_BUTTONS else {
+                return Unmanaged.passUnretained(event)
             }
-            return nil
+            // Bits 8–15 contain the press state. Ignore the key code.
+            guard (system.data1 >> 8) & 0xff == NX_KEYDOWN else { return nil }
         case .keyUp, .flagsChanged:
             return nil
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
@@ -31,10 +37,15 @@ final class KeyboardLock {
                 lock.stop()
                 lock.onInterruption?()
             }
+            return Unmanaged.passUnretained(event)
         default:
-            break
+            return Unmanaged.passUnretained(event)
         }
-        return Unmanaged.passUnretained(event)
+        if let context {
+            let lock = Unmanaged<KeyboardLock>.fromOpaque(context).takeUnretainedValue()
+            lock.onBlockedPress?()
+        }
+        return nil
     }
 
     func start() -> Bool {
